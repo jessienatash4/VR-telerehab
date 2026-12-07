@@ -1,0 +1,47 @@
+# GerakPulih - Telerehabilitasi tangan pasca stroke
+
+Webcam laptop membaca tangan (MediaPipe), laptop menilai gerakan, HP menampilkan tangan virtual 3D dan aktivitas VR (mode stereo untuk holder cardboard), perawat/fisioterapis mendapat laporan.
+
+## Pasang dan jalankan (VS Code)
+Butuh **Python 3.10 - 3.12** (MediaPipe 0.10.21 tidak mendukung 3.13 ke atas).
+
+    python -m venv .venv
+    .venv\Scripts\activate          (Windows)   |   source .venv/bin/activate   (Mac/Linux)
+    pip install -r requirements.txt
+    python server.py --demo         # tes tanpa webcam (tangan palsu)
+    python server.py                # webcam laptop    (--cam 1 untuk webcam lain)
+    python server.py --https        # wajib bila ingin giroskop HP (lihat bawah)
+
+Atau klik dua kali `jalankan.bat` (Windows) / `./jalankan.sh`. Di VS Code: menu Run and Debug sudah berisi 3 konfigurasi.
+
+## Alamat
+| Perangkat | Alamat |
+|---|---|
+| Laptop | http://localhost:8000/ |
+| HP | alamat `/phone` yang dicetak server (satu Wi-Fi dengan laptop) |
+| Laporan | http://localhost:8000/report |
+
+Jika HP tidak bisa membuka: izinkan firewall (jaringan pribadi); Wi-Fi kampus sering memblokir antar perangkat, pakai hotspot HP atau Mobile Hotspot laptop.
+
+## Giroskop dan HTTPS
+Chrome/Safari hanya mengaktifkan sensor gerak di HTTPS. Jalankan `python server.py --https`, buka alamat HP yang tercetak, pilih Lanjutkan pada peringatan sertifikat (sertifikat dibuat otomatis di `data/cert`). Tanpa HTTPS, mode VR tetap jalan: geser jari untuk melihat sekeliling.
+
+## Alur pemakaian
+1. Laptop: isi kode pasien, pilih aktivitas, atur "Target fleksibilitas", tekan **Mulai latihan**.
+2. HP: buka `/phone`, pasang di holder, ketuk **Mode VR** (ketuk dua kali untuk keluar). Atur jarak mata dan koreksi lensa lewat tombol Atur.
+3. Selesai: ringkasan + rekomendasi otomatis muncul; data tersimpan di `data/sessions*`. Buka **Laporan** untuk grafik, ekspor CSV, cetak/simpan PDF.
+
+## Aktivitas VR
+- Melukis: ikuti garis biru dengan ujung telunjuk (skor akurasi garis).
+- Memasak: setiap repetisi buka-tutup memotong satu irisan wortel.
+- Gitar: ujung jari menyala di senar/fret yang ditekan (rentang regangan jari).
+- Balok: cubit jempol-telunjuk untuk mengambil balok, lepas untuk meletakkan/menumpuk.
+
+## Kalibrasi (WAJIB sebelum dipakai menilai pasien)
+Semua ambang adalah angka awal. Di halaman laptop, kartu "Rekam data baseline": rekam 3-5x tiap jenis (sehat-buka-tutup, sehat-diam, sim-patah), lalu `python tools/analyze_baseline.py`. Salin saran ke `config.json` (jitter/jerk) dan `CLOSE_TH`/`OPEN_TH` di `tracker.py`. Target klinis harus dikonfirmasi fisioterapis.
+
+## Berkas
+server.py (server+API) · session.py (mesin sesi) · tracker.py (MediaPipe, metrik) · gestures.py (gestur) · evaluator.py (penilaian) · reporting.py (simpan/laporan/rekomendasi) · config.json · static/ (index=laptop, phone, report, js/vr.js adegan 3D) · tools/analyze_baseline.py
+
+## Keamanan dan etika
+Alat bantu latihan, bukan alat diagnosis. Uji ke relawan sehat dulu; pasien sungguhan butuh persetujuan etik dan pendampingan tenaga medis. Data sesi = data kesehatan, tersimpan lokal di `data/`. Sesi VR singkat, sambil duduk.

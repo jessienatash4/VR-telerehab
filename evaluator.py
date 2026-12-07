@@ -10,6 +10,8 @@ from collections import deque
 
 import numpy as np
 
+import rom_norms
+
 ACTIVITIES = {
     "melukis": {
         "nama": "Melukis Pemandangan", "durasi_menit": 15, "target_rep": 15,
@@ -74,7 +76,8 @@ GENERIC = {
 DEFAULT_CFG = {
     "targets": {"flex_pct": 80, "ready_flex_pct": 85, "smooth_pct": 80, "ready_smooth_pct": 85,
                 "rom_deg": 85, "speed_cms": 14.0},
-    "calibration": {"palm_cm": 9.5, "hfov_deg": 70, "target_flexion_deg": 85,
+    "rom": {"source": "reese_bandy_2002", "target_fraction": 0.85, "conservative": True},
+    "calibration": {"palm_cm": 9.5, "hfov_deg": 70, "target_flexion_deg": None,
                     "jerk_bad": 0.08, "jitter_warn": 0.02, "jitter_bad": 0.04},
 }
 
@@ -116,12 +119,20 @@ class LiveEvaluator:
     def __init__(self, cfg=None):
         self.cfg = cfg or DEFAULT_CFG
         self.flex_hist = deque(maxlen=180)  # ~6 detik
+        self.joint_hist = deque(maxlen=180)
+        rc = {**DEFAULT_CFG["rom"], **self.cfg.get("rom", {})}
+        self.rom_src, self.rom_cons = rc["source"], bool(rc["conservative"])
+        # target fleksi PIP: dari tabel normatif x fraksi, kecuali diisi manual di calibration.target_flexion_deg
+        manual = self.cfg["calibration"].get("target_flexion_deg")
+        self.target_flex = float(manual) if manual else rom_norms.pip_target(
+            self.rom_src, rc["target_fraction"], self.rom_cons)
         self.prev = None
         self.speed = 0.0
         self.acc = None
 
     def reset(self):
         self.flex_hist.clear()
+        self.joint_hist.clear()
         self.prev = None
         self.speed = 0.0
         self.acc = None
@@ -140,8 +151,10 @@ class LiveEvaluator:
         flexion = 180.0 - m["mean_flex"]
         self.flex_hist.append(flexion)
         peak = max(self.flex_hist) if len(self.flex_hist) >= 15 else flexion
-        flex_pct = max(0.0, min(100.0, peak / cal["target_flexion_deg"] * 100.0))
+        flex_pct = max(0.0, min(100.0, peak / self.target_flex * 100.0))
         smooth = 100.0 * (1.0 - min(1.0, m["jerk"] / cal["jerk_bad"]))
+
+        joint_rom = self._joint_rom(m.get("joints"))
 
         wx, wy = m["wrist_px"]
         if self.prev is not None:
@@ -183,7 +196,23 @@ class LiveEvaluator:
             "smooth_pct": round(smooth, 1), "speed_cms": round(self.speed, 1),
             "coords_mm": coords, "accuracy": accuracy,
             "jitter_label": jl, "jitter_mm": round(jit * cal["palm_cm"] * 10, 2),
+            "target_flexion_deg": round(self.target_flex, 1), "joint_rom": joint_rom,
         }
+
+    def _joint_rom(self, joints):
+        """Puncak fleksi tiap sendi (jendela ~6 dtk) dibanding batas normatif. {'Telunjuk.pip': {...}}"""
+        if not joints:
+            return {}
+        self.joint_hist.append(joints)
+        out = {}
+        for finger, js in joints.items():
+            for j in js:
+                nid = rom_norms.norm_id(finger, j)
+                lim = rom_norms.limit(nid, self.rom_src, self.rom_cons)
+                peak = max(h[finger][j] for h in self.joint_hist)
+                out[f"{finger}.{j}"] = {"peak_deg": peak, "limit_deg": lim,
+                                        "pct": round(max(0.0, peak) / lim * 100.0, 1) if lim else None}
+        return out
 
 
 class SessionRecorder:
@@ -194,12 +223,15 @@ class SessionRecorder:
         self.rows = []
         self.last_t = 0.0
         self.hands = []
+        self.joints = {}
 
     def add(self, t, ev, hand, jitter, reps):
         if ev.get("status") in (None, "idle") or t - self.last_t < 0.5:
             return
         self.last_t = t
         self.hands.append(hand)
+        for k, v in (ev.get("joint_rom") or {}).items():
+            self.joints.setdefault(k, {"peaks": [], "limit": v["limit_deg"]})["peaks"].append(v["peak_deg"])
         self.rows.append([t, ev["flex_pct"], ev["smooth_pct"], jitter, ev["speed_cms"],
                           ev["peak_flexion"], ev["accuracy"], reps])
 
@@ -217,4 +249,8 @@ class SessionRecorder:
             "speed_cms": round(float(a[:, 3].mean()), 1),
             "rom_deg": round(float(np.percentile(a[:, 4], 90)), 1),
             "accuracy_pct": round(float(np.mean(acc)), 1) if acc else None,
+            "joint_rom": {k: {"peak_deg": round(float(np.percentile(v["peaks"], 90)), 1), "limit_deg": v["limit"],
+                              "pct": round(max(0.0, float(np.percentile(v["peaks"], 90))) / v["limit"] * 100, 1)
+                              if v["limit"] else None}
+                          for k, v in self.joints.items()},
         }

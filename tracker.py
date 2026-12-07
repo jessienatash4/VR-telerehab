@@ -12,6 +12,7 @@ import cv2
 import numpy as np
 
 from gestures import classify as classify_gesture
+from rom_norms import joint_flexion
 
 TIPS = [4, 8, 12, 16, 20]
 FINGERS = {
@@ -191,6 +192,7 @@ class HandTracker:
                 "index_tip": [round(float(sm[8, 0]), 4), round(float(sm[8, 1]), 4)],
                 "pinch": round(pinch, 3),
                 "angles": [round(a, 1) for a in angles],
+                "joints": joint_flexion(sm_px),
                 "rom": [round(float(r), 1) for r in rom],
             },
         }

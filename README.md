@@ -37,11 +37,14 @@ Chrome/Safari hanya mengaktifkan sensor gerak di HTTPS. Jalankan `python server.
 - Gitar: ujung jari menyala di senar/fret yang ditekan (rentang regangan jari).
 - Balok: cubit jempol-telunjuk untuk mengambil balok, lepas untuk meletakkan/menumpuk.
 
+## Batas sudut (ROM normatif)
+`rom_norms.py` berisi tabel ROM dewasa (Reese & Bandy 2002, AAOS 1965, AMA 1993). Target fleksi latihan = batas PIP x `target_fraction`. Atur di `config.json` bagian `"rom"`: `source` (`reese_bandy_2002` / `aaos_1965` / `ama_1993`), `target_fraction` (0-1), `conservative` (rentang "35 sampai 40" memakai batas bawah). Isi `calibration.target_flexion_deg` bila fisioterapis ingin angka manual (menimpa tabel). Sesi menyimpan `rom_sendi` (puncak vs batas normatif per sendi). Hanya sendi tangan yang terukur webcam; bahu, siku, pergelangan, dan tungkai ada di tabel sebagai rujukan saja.
+
 ## Kalibrasi (WAJIB sebelum dipakai menilai pasien)
 Semua ambang adalah angka awal. Di halaman laptop, kartu "Rekam data baseline": rekam 3-5x tiap jenis (sehat-buka-tutup, sehat-diam, sim-patah), lalu `python tools/analyze_baseline.py`. Salin saran ke `config.json` (jitter/jerk) dan `CLOSE_TH`/`OPEN_TH` di `tracker.py`. Target klinis harus dikonfirmasi fisioterapis.
 
 ## Berkas
-server.py (server+API) · session.py (mesin sesi) · tracker.py (MediaPipe, metrik) · gestures.py (gestur) · evaluator.py (penilaian) · reporting.py (simpan/laporan/rekomendasi) · config.json · static/ (index=laptop, phone, report, js/vr.js adegan 3D) · tools/analyze_baseline.py
+server.py (server+API) · session.py (mesin sesi) · tracker.py (MediaPipe, metrik) · gestures.py (gestur) · evaluator.py (penilaian) · rom_norms.py (batas sudut) · reporting.py (simpan/laporan/rekomendasi) · config.json · static/ (index=laptop, phone, report, js/vr.js adegan 3D) · tools/analyze_baseline.py
 
 ## Keamanan dan etika
 Alat bantu latihan, bukan alat diagnosis. Uji ke relawan sehat dulu; pasien sungguhan butuh persetujuan etik dan pendampingan tenaga medis. Data sesi = data kesehatan, tersimpan lokal di `data/`. Sesi VR singkat, sambil duduk.

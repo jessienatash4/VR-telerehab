@@ -58,6 +58,12 @@ def recommend(rec, history, cfg):
     if rec.get("accuracy_pct") is not None and rec["accuracy_pct"] < 60:
         items.append("Ketepatan mengikuti garis target masih rendah. Perlambat gerakan dan ikuti garis dengan halus.")
         good = False
+    low = sorted(((v["pct"], k) for k, v in (rec.get("rom_sendi") or {}).items()
+                  if v.get("pct") is not None and v["pct"] < tg["flex_pct"]))[:3]
+    if low:
+        names = ", ".join(f"{k.replace('.', ' ')} ({p:.0f}% dari batas normatif)" for p, k in low)
+        items.append(f"Sendi dengan rentang paling jauh dari batas normatif: {names}. Fokuskan latihan pada sendi ini, "
+                     "target akhir ditentukan fisioterapis.")
     prev = [h for h in history if h.get("pasien") == rec.get("pasien") and h.get("aktivitas") == rec.get("aktivitas")]
     if good:
         if prev and prev[-1].get("baik"):
@@ -105,12 +111,14 @@ def save_session(summary, rows, meta, cfg):
         "kecepatan_cms": summary["speed_cms"],
         "rom_deg": summary["rom_deg"],
         "akurasi_pct": summary["accuracy_pct"],
+        "rom_sendi": summary.get("joint_rom", {}),
         "toleransi_pct": meta.get("tolerance"),
         "selesai_otomatis": bool(meta.get("auto")),
     }
     probe = {"jitter": rec["jitter"], "flex_pct": rec["fleksibilitas_pct"], "smooth_pct": rec["kelancaran_pct"],
              "speed_cms": rec["kecepatan_cms"], "accuracy_pct": rec["akurasi_pct"],
-             "pasien": rec["pasien"], "aktivitas": rec["aktivitas"]}
+             "pasien": rec["pasien"], "aktivitas": rec["aktivitas"],
+             "rom_sendi": rec["rom_sendi"]}
     rec["baik"], rec["rekomendasi"] = recommend(probe, history, cfg)
     t0 = rows[0][0] if rows else 0.0
     with _lock:

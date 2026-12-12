@@ -48,3 +48,13 @@ server.py (server+API) · session.py (mesin sesi) · tracker.py (MediaPipe, metr
 
 ## Keamanan dan etika
 Alat bantu latihan, bukan alat diagnosis. Uji ke relawan sehat dulu; pasien sungguhan butuh persetujuan etik dan pendampingan tenaga medis. Data sesi = data kesehatan, tersimpan lokal di `data/`. Sesi VR singkat, sambil duduk.
+
+## Terapi cermin virtual (adjunct)
+Aktivitas kelima. Sisi sehat dipilih di kartu "Terapi cermin" (sebelum sesi) dan menjadi sumber gerak; avatar sisi terdampak digambar di HP/VR sebagai bayangan cermin terhadap garis tengah (`mirror.midline_x`). Tugas bergantian tiap `reps_per_task` repetisi: buka-tutup tangan, angkat-turunkan lengan, sentuh titik, putar kenop. Poin diberikan per repetisi sesuai tempo (lambat/bebas); bintang bila sisi terdampak yang asli (jika terlihat webcam) mulai ikut bergerak, bonus bila latensinya membaik. Metrik disimpan di `mirror` pada data sesi: poin, bintang, latensi onset median, simetri, kesempatan vs ikut bergerak.
+
+Catatan penting:
+- Hanya sisi sehat yang andal. Sisi terdampak tidak dipaksa dan tidak dinilai benar/salah; bila tidak terlihat, tidak ada ukuran dari sisi itu.
+- Cek label kiri-kanan: angkat tangan kanan dan lihat chip "Tangan" di laptop. Bila terbalik, set `mirror.swap_handedness` ke `true` di `config.json`.
+- Kenop diukur dari rotasi garis buku jari di gambar, jadi paling akurat bila lengan bawah mengarah ke kamera. Semua ambang gerak (`move_thr`, `quiet_thr`, dsb.) di `mirror.py` adalah angka awal yang perlu dikalibrasi.
+- Bila avatar terlihat seperti tangan sisi yang sama (bukan bayangan), ubah `flipAvatar` ke `true` di `static/js/vr.js`.
+- Skrining neglect/gangguan visuospasial oleh terapis sebelum mulai; hentikan bila pusing, mual, atau bingung.

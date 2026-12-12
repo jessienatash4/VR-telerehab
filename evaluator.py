@@ -41,6 +41,13 @@ ACTIVITIES = {
         "keamanan": "Melatih ketepatan angkat dan letak objek kecil tanpa risiko benda jatuh atau melukai.",
         "ikon": "view_in_ar",
     },
+    "mirror": {
+        "nama": "Terapi Cermin Virtual", "durasi_menit": 10, "target_rep": 20,
+        "fokus": "Pelengkap (adjunct). Sisi sehat bergerak, avatar sisi terdampak menirukan sebagai bayangan cermin. Pasien berusaha ikut menggerakkan sisi terdampak tanpa dipaksa.",
+        "instruksi": "Gerakkan tangan sisi sehat perlahan. Tugas bergantian: buka-tutup, angkat-turunkan lengan, sentuh titik, putar kenop.",
+        "keamanan": "Terapis menyaring neglect atau gangguan visuospasial sebelum mulai. Hentikan bila pusing, mual, atau bingung. Sisi sehat tidak dilatih sampai lelah. Sisi terdampak tidak dipaksa bergerak.",
+        "ikon": "flip",
+    },
 }
 
 # (judul, keterangan) per status dan aktivitas
@@ -65,6 +72,11 @@ FEEDBACK = {
         "stiff": ("Kurang Fleksibel", "Buka jari lebih lebar sebelum meraih balok"),
         "jerky": ("Gerakan Patah-patah", "Gerakkan tangan lebih halus saat mengangkat balok"),
     },
+    "mirror": {
+        "ideal": ("Gerakan Tepat & Benar", "Gerakkan sisi sehat perlahan, lihat avatar di cermin"),
+        "stiff": ("Gerakan Tepat & Benar", "Gerakkan sisi sehat perlahan, lihat avatar di cermin"),
+        "jerky": ("Gerakan Patah-patah", "Perlambat sisi sehat agar bayangan cermin terlihat mulus"),
+    },
 }
 GENERIC = {
     "idle": ("Tangan Belum Terdeteksi", "Arahkan telapak tangan ke webcam laptop"),
@@ -77,6 +89,7 @@ DEFAULT_CFG = {
     "targets": {"flex_pct": 80, "ready_flex_pct": 85, "smooth_pct": 80, "ready_smooth_pct": 85,
                 "rom_deg": 85, "speed_cms": 14.0},
     "rom": {"source": "reese_bandy_2002", "target_fraction": 0.85, "conservative": True},
+    "mirror": {},
     "calibration": {"palm_cm": 9.5, "hfov_deg": 70, "target_flexion_deg": None,
                     "jerk_bad": 0.08, "jitter_warn": 0.02, "jitter_bad": 0.04},
 }

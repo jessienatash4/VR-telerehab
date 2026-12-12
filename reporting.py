@@ -47,7 +47,8 @@ def recommend(rec, history, cfg):
     if rec["jitter"] >= cal["jitter_bad"]:
         items.append("Titik tangan banyak bergetar. Periksa cahaya dan jarak tangan ke kamera sebelum menilai hasil sesi ini.")
         good = False
-    if rec["flex_pct"] < tg["flex_pct"]:
+    is_mirror = rec.get("aktivitas") == "mirror"
+    if not is_mirror and rec["flex_pct"] < tg["flex_pct"]:
         items.append("Rentang gerak di bawah target. Ulangi latihan dengan target gerak lebih kecil, lalu naikkan bertahap.")
         good = False
     if rec["smooth_pct"] < tg["smooth_pct"]:
@@ -58,8 +59,24 @@ def recommend(rec, history, cfg):
     if rec.get("accuracy_pct") is not None and rec["accuracy_pct"] < 60:
         items.append("Ketepatan mengikuti garis target masih rendah. Perlambat gerakan dan ikuti garis dengan halus.")
         good = False
+    mi = rec.get("mirror")
+    if mi:
+        reps_tot = sum(mi["repetisi_per_tugas"].values())
+        if reps_tot and mi["repetisi_sesuai_tempo"] / reps_tot < 0.6:
+            items.append("Banyak repetisi sisi sehat terlalu cepat. Pakai tempo lambat agar bayangan cermin terlihat meyakinkan.")
+            good = False
+        if mi["kesempatan_ikut"] == 0:
+            items.append("Belum ada kesempatan ukur sisi terdampak (tidak terlihat webcam atau sudah bergerak sebelum sisi sehat). Pastikan kedua tangan terlihat.")
+        elif mi["ikut_bergerak"] == 0:
+            items.append("Sisi terdampak belum terlihat ikut bergerak. Wajar di tahap awal; jangan dipaksa, lanjutkan bertahap.")
+        else:
+            lat = mi["latensi_onset_median_s"]
+            items.append(f"Sisi terdampak mulai ikut bergerak pada {mi['ikut_bergerak']} dari {mi['kesempatan_ikut']} kesempatan"
+                         + (f" (latensi median {lat} dtk)" if lat is not None else "")
+                         + ". Catat untuk fisioterapis; gerakan yang sama bisa dilatih aktif melawan tahanan di kit.")
+        items.append("Terapi cermin adalah pelengkap. Nilai Fugl-Meyer UE dan ARAT sebelum dan sesudah program; tonus (MAS) dinilai terapis.")
     low = sorted(((v["pct"], k) for k, v in (rec.get("rom_sendi") or {}).items()
-                  if v.get("pct") is not None and v["pct"] < tg["flex_pct"]))[:3]
+                  if v.get("pct") is not None and v["pct"] < tg["flex_pct"] and not is_mirror))[:3]
     if low:
         names = ", ".join(f"{k.replace('.', ' ')} ({p:.0f}% dari batas normatif)" for p, k in low)
         items.append(f"Sendi dengan rentang paling jauh dari batas normatif: {names}. Fokuskan latihan pada sendi ini, "
@@ -112,13 +129,14 @@ def save_session(summary, rows, meta, cfg):
         "rom_deg": summary["rom_deg"],
         "akurasi_pct": summary["accuracy_pct"],
         "rom_sendi": summary.get("joint_rom", {}),
+        "mirror": summary.get("mirror"),
         "toleransi_pct": meta.get("tolerance"),
         "selesai_otomatis": bool(meta.get("auto")),
     }
     probe = {"jitter": rec["jitter"], "flex_pct": rec["fleksibilitas_pct"], "smooth_pct": rec["kelancaran_pct"],
              "speed_cms": rec["kecepatan_cms"], "accuracy_pct": rec["akurasi_pct"],
              "pasien": rec["pasien"], "aktivitas": rec["aktivitas"],
-             "rom_sendi": rec["rom_sendi"]}
+             "rom_sendi": rec["rom_sendi"], "mirror": rec["mirror"]}
     rec["baik"], rec["rekomendasi"] = recommend(probe, history, cfg)
     t0 = rows[0][0] if rows else 0.0
     with _lock:

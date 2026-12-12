@@ -6,6 +6,7 @@ Dipanggil dari thread pekerja di server.py: satu panggilan process() per frame k
 import time
 
 import reporting
+from mirror import MirrorEngine
 from evaluator import ACTIVITIES, GENERIC, LiveEvaluator, SessionRecorder, guide_points
 
 STATES = ("ready", "running", "paused", "finished")
@@ -16,6 +17,7 @@ class SessionManager:
         self.cfg = cfg
         self.tracker = tracker
         self.ev = LiveEvaluator(cfg)
+        self.mirror = MirrorEngine(cfg)
         self.activity = "melukis"
         self.patient = ""
         self.tolerance = float(cfg["targets"]["flex_pct"])
@@ -53,8 +55,13 @@ class SessionManager:
             self._finish(auto=False)
         elif name == "recalibrate":
             self.calib = None
+            self.mirror.recalibrate()
         elif name == "reset_reps":
             self.tracker.reset_reps()
+            self.mirror.reset()
+        elif name == "mirror_cfg":
+            live = self.state in ("running", "paused")
+            self.mirror.configure(side=None if live else c.get("side"), tempo=c.get("tempo"), task=c.get("task"))
         elif name == "raw_start" and self.raw is None:
             self.raw = reporting.RawRecorder(c.get("label", "rekaman"))
         elif name == "raw_stop" and self.raw is not None:
@@ -70,6 +77,7 @@ class SessionManager:
     def _start(self):
         self.ev.reset()
         self.tracker.reset_reps()
+        self.mirror.reset()
         self.rec = SessionRecorder(self.activity)
         self.calib = None
         self.elapsed = 0.0
@@ -81,7 +89,9 @@ class SessionManager:
 
     def _finish(self, auto):
         a = ACTIVITIES[self.activity]
-        summary = self.rec.summary(self.elapsed, self.tracker.reps) if self.rec else None
+        summary = self.rec.summary(self.elapsed, self._reps()) if self.rec else None
+        if summary is not None and self.activity == "mirror":
+            summary["mirror"] = self.mirror.summary()
         self.state = "finished"
         if summary is None:
             self.events.append({"type": "event", "event": "session_end", "ok": False,
@@ -91,6 +101,9 @@ class SessionManager:
                 "target_rep": a["target_rep"], "tolerance": self.tolerance, "auto": auto}
         self.last_record = reporting.save_session(summary, self.rec.rows, meta, self.cfg)
         self.events.append({"type": "event", "event": "session_end", "ok": True, "record": self.last_record})
+
+    def _reps(self):
+        return self.mirror.reps if self.activity == "mirror" else self.tracker.reps
 
     # ------------------------------------------------------------- per frame
     def _make_calib(self, p):
@@ -115,11 +128,26 @@ class SessionManager:
         if self.raw is not None:
             self.raw.add(p)
 
+        mir = None
+        if self.activity == "mirror":
+            # sisi sehat = sumber sinyal (P01); evaluator dan rekaman memakai tangan sehat saja
+            mir = self.mirror.update(p.get("hands", []), t, p.get("aspect", 1.78), self.state == "running")
+            hi = mir["healthy_idx"]
+            if hi >= 0:
+                p = dict(p)
+                p.update(p["hands"][hi])
+                p["tracking"] = True
+            else:
+                p = dict(p)
+                p["tracking"] = False
+
         calib = self.calib or {"origin": (0.5, 0.5), "hs": 0.12}
         ev = self.ev.update(p, self.activity, self.tolerance, calib, t)
+        if mir is not None:
+            self._mirror_feedback(ev, mir)
         if self.state == "running" and ev.get("status") not in (None, "idle"):
             hand = p.get("hand", "Right")
-            self.rec.add(t, ev, hand, p["metrics"]["jitter"], self.tracker.reps)
+            self.rec.add(t, ev, hand, p["metrics"]["jitter"], self._reps())
 
         if ev.get("status") != "idle":
             if self.state == "ready":
@@ -138,11 +166,29 @@ class SessionManager:
             guide = guide_points(self.activity, self.calib, p.get("aspect", 1.78))
 
         msg = dict(p)
+        msg["mirror"] = mir
         msg["type"] = "frame"
         msg["eval"] = ev
         msg["guide"] = guide
         msg["session"] = self.info()
         return msg
+
+    def _mirror_feedback(self, ev, mir):
+        """Umpan balik terapi cermin: berdasar tempo dan tugas, bukan sudut jari."""
+        side_txt = "kanan" if mir["side"] == "Right" else "kiri"
+        if ev.get("status") == "idle":
+            ev["title"] = "Sisi Sehat Belum Terdeteksi"
+            ev["sub"] = "Tampilkan tangan " + side_txt + " (sisi sehat) ke webcam"
+            return
+        if ev["status"] == "stiff":
+            ev["status"] = "ideal"
+        if mir["notice"]:
+            if mir["notice"].startswith("Terlalu cepat"):
+                ev["status"], ev["title"], ev["sub"] = "jerky", "Terlalu Cepat", "Perlambat gerakan mengikuti tempo"
+            else:
+                ev["title"], ev["sub"] = mir["notice"], mir["task_nama"]
+        elif ev["status"] == "ideal":
+            ev["title"], ev["sub"] = mir["task_nama"], mir["instruksi"]
 
     def info(self):
         a = ACTIVITIES[self.activity]
@@ -151,7 +197,8 @@ class SessionManager:
             "sid": self.sid, "state": self.state, "activity": self.activity, "nama": a["nama"],
             "patient": self.patient, "elapsed": round(self.elapsed, 1),
             "duration": round(a["durasi_menit"] * 60 * scale, 1),
-            "reps": self.tracker.reps, "target_rep": a["target_rep"], "tolerance": self.tolerance,
+            "reps": self._reps(), "target_rep": a["target_rep"], "tolerance": self.tolerance,
+            "mirror_cfg": self.mirror.cfg_dict(),
             "recording": self.raw.label if self.raw else None,
             "demo": bool(getattr(self.tracker, "demo", False)),
             "demo_mode": getattr(self.tracker, "demo_mode", None),

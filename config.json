@@ -22,5 +22,12 @@
   },
   "session": {
     "duration_scale": 1.0
+  },
+  "mirror": {
+    "healthy_side": "Right",
+    "tempo": "lambat",
+    "reps_per_task": 5,
+    "midline_x": 0.5,
+    "swap_handedness": false
   }
 }

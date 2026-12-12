@@ -53,6 +53,7 @@
       b.disabled = live;
     });
     if (curAct !== s.activity) { curAct = s.activity; renderActInfo(s.activity); $("kAcc").textContent = s.activity === "melukis" ? "Akurasi garis" : "Akurasi (khusus melukis)"; }
+    $("repLabel").textContent = ACT[s.activity] && ACT[s.activity].rep_sumber === "tugas" ? "Tugas selesai" : "Repetisi buka-tutup";
     $("bStart").disabled = live;
     $("bPause").disabled = !live;
     $("bPause").innerHTML = s.state === "paused" ? '<span class="ms">play_arrow</span>Lanjutkan' : '<span class="ms">pause</span>Jeda';

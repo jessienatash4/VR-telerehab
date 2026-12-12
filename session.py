@@ -30,6 +30,13 @@ class SessionManager:
         self.raw = None
         self.events = []            # pesan untuk semua klien (dikuras server)
         self.last_payload = None
+        self.task_reps = 0          # repetisi tugas ADL yang dilaporkan HP (lihat cmd "task_rep")
+
+    def reps(self):
+        """Repetisi yang dipakai sesi: tugas selesai (ADL) atau buka-tutup tangan (aktivitas lama)."""
+        if ACTIVITIES[self.activity].get("rep_sumber") == "tugas":
+            return self.task_reps
+        return self.tracker.reps
 
     # ------------------------------------------------------------ perintah
     def command(self, c):
@@ -55,6 +62,13 @@ class SessionManager:
             self.calib = None
         elif name == "reset_reps":
             self.tracker.reset_reps()
+            self.task_reps = 0
+        elif name == "task_rep" and self.state == "running" and c.get("sid") == self.sid:
+            # HP mengirim jumlah kumulatif; max() membuat pesan ganda/terulang tidak menambah hitungan
+            try:
+                self.task_reps = max(self.task_reps, min(int(c.get("n", 0)), 9999))
+            except (TypeError, ValueError):
+                pass
         elif name == "raw_start" and self.raw is None:
             self.raw = reporting.RawRecorder(c.get("label", "rekaman"))
         elif name == "raw_stop" and self.raw is not None:
@@ -70,6 +84,7 @@ class SessionManager:
     def _start(self):
         self.ev.reset()
         self.tracker.reset_reps()
+        self.task_reps = 0
         self.rec = SessionRecorder(self.activity)
         self.calib = None
         self.elapsed = 0.0
@@ -81,7 +96,7 @@ class SessionManager:
 
     def _finish(self, auto):
         a = ACTIVITIES[self.activity]
-        summary = self.rec.summary(self.elapsed, self.tracker.reps) if self.rec else None
+        summary = self.rec.summary(self.elapsed, self.reps()) if self.rec else None
         self.state = "finished"
         if summary is None:
             self.events.append({"type": "event", "event": "session_end", "ok": False,
@@ -119,7 +134,7 @@ class SessionManager:
         ev = self.ev.update(p, self.activity, self.tolerance, calib, t)
         if self.state == "running" and ev.get("status") not in (None, "idle"):
             hand = p.get("hand", "Right")
-            self.rec.add(t, ev, hand, p["metrics"]["jitter"], self.tracker.reps)
+            self.rec.add(t, ev, hand, p["metrics"]["jitter"], self.reps())
 
         if ev.get("status") != "idle":
             if self.state == "ready":
@@ -151,7 +166,7 @@ class SessionManager:
             "sid": self.sid, "state": self.state, "activity": self.activity, "nama": a["nama"],
             "patient": self.patient, "elapsed": round(self.elapsed, 1),
             "duration": round(a["durasi_menit"] * 60 * scale, 1),
-            "reps": self.tracker.reps, "target_rep": a["target_rep"], "tolerance": self.tolerance,
+            "reps": self.reps(), "target_rep": a["target_rep"], "tolerance": self.tolerance,
             "recording": self.raw.label if self.raw else None,
             "demo": bool(getattr(self.tracker, "demo", False)),
             "demo_mode": getattr(self.tracker, "demo_mode", None),

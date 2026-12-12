@@ -41,6 +41,44 @@ ACTIVITIES = {
         "keamanan": "Melatih ketepatan angkat dan letak objek kecil tanpa risiko benda jatuh atau melukai.",
         "ikon": "view_in_ar",
     },
+    # --- aktivitas sehari-hari (ADL). "rep_sumber": "tugas" = repetisi dihitung dari tugas yang
+    #     selesai di VR (dikirim HP lewat perintah task_rep), bukan dari buka-tutup tangan.
+    #     Logika tiap tugas: static/js/adl/logic.js, tampilan 3D: static/js/adl/scenes.js
+    "pintu": {
+        "nama": "Buka Tutup Pintu", "durasi_menit": 10, "target_rep": 10, "rep_sumber": "tugas",
+        "fokus": "Melatih genggaman, putaran pergelangan (pronasi-supinasi), dan jangkauan lengan.",
+        "instruksi": "Genggam gagang, putar pergelangan untuk menekan gagang, tarik pintu, lalu tutup kembali.",
+        "keamanan": "Berlatih membuka pintu tanpa risiko terjepit atau kehilangan keseimbangan.",
+        "ikon": "door_front",
+    },
+    "sendok": {
+        "nama": "Makan dengan Sendok", "durasi_menit": 10, "target_rep": 15, "rep_sumber": "tugas",
+        "fokus": "Melatih genggaman tripod dan kontrol kemiringan sendok dari mangkuk ke mulut.",
+        "instruksi": "Pegang sendok, celupkan ke mangkuk, bawa ke mulut sambil menjaga sendok tetap datar.",
+        "keamanan": "Berlatih makan mandiri tanpa risiko tumpah, tersedak, atau tersiram makanan panas.",
+        "ikon": "restaurant",
+    },
+    "mesincuci": {
+        "nama": "Putar Tombol Mesin Cuci", "durasi_menit": 8, "target_rep": 12, "rep_sumber": "tugas",
+        "fokus": "Melatih cubitan dan rotasi pergelangan terkontrol sampai berhenti tepat di target.",
+        "instruksi": "Cubit tombol, putar ke program yang menyala, tahan sebentar.",
+        "keamanan": "Berlatih rotasi pergelangan tanpa menekan tombol mesin sungguhan.",
+        "ikon": "local_laundry_service",
+    },
+    "celengan": {
+        "nama": "Menabung di Celengan", "durasi_menit": 8, "target_rep": 15, "rep_sumber": "tugas",
+        "fokus": "Melatih cubitan halus, ketepatan posisi, dan pelepasan objek kecil secara terkontrol.",
+        "instruksi": "Cubit satu koin, bawa ke lubang celengan, lepaskan tepat di atas lubang.",
+        "keamanan": "Berlatih memegang benda kecil tanpa risiko koin tertelan atau jatuh.",
+        "ikon": "savings",
+    },
+    "lanyard": {
+        "nama": "Memasukkan Tali Lanyard", "durasi_menit": 10, "target_rep": 5, "rep_sumber": "tugas",
+        "fokus": "Melatih cubitan bertahan lama dan presisi lintasan jari (koordinasi mata-tangan).",
+        "instruksi": "Cubit ujung tali, masukkan ke lubang yang menyala secara berurutan.",
+        "keamanan": "Berlatih keterampilan halus tanpa risiko tertusuk atau tali terlilit.",
+        "ikon": "cable",
+    },
 }
 
 # (judul, keterangan) per status dan aktivitas
@@ -64,6 +102,31 @@ FEEDBACK = {
         "ideal": ("Gerakan Tepat & Benar", "Angkat dan letakkan balok dengan genggaman stabil"),
         "stiff": ("Kurang Fleksibel", "Buka jari lebih lebar sebelum meraih balok"),
         "jerky": ("Gerakan Patah-patah", "Gerakkan tangan lebih halus saat mengangkat balok"),
+    },
+    "pintu": {
+        "ideal": ("Gerakan Tepat & Benar", "Genggaman dan putaran pergelangan sudah baik"),
+        "stiff": ("Genggaman Kurang", "Tekuk jari lebih rapat saat menggenggam gagang"),
+        "jerky": ("Gerakan Patah-patah", "Tarik dan tutup pintu dengan gerakan pelan dan rata"),
+    },
+    "sendok": {
+        "ideal": ("Gerakan Tepat & Benar", "Sendok stabil dari mangkuk ke mulut"),
+        "stiff": ("Genggaman Kurang", "Rapatkan jempol dan telunjuk saat memegang sendok"),
+        "jerky": ("Gerakan Patah-patah", "Angkat sendok perlahan agar makanan tidak tumpah"),
+    },
+    "mesincuci": {
+        "ideal": ("Gerakan Tepat & Benar", "Putaran pergelangan terkontrol"),
+        "stiff": ("Rentang Gerak Kurang", "Putar pergelangan lebih jauh menuju penanda"),
+        "jerky": ("Gerakan Patah-patah", "Putar tombol pelan dan rata"),
+    },
+    "celengan": {
+        "ideal": ("Gerakan Tepat & Benar", "Cubitan koin stabil"),
+        "stiff": ("Kurang Fleksibel", "Buka jempol dan telunjuk lebih lebar sebelum mencubit"),
+        "jerky": ("Gerakan Patah-patah", "Bawa koin perlahan ke lubang celengan"),
+    },
+    "lanyard": {
+        "ideal": ("Gerakan Tepat & Benar", "Lintasan tali tepat ke lubang"),
+        "stiff": ("Kurang Fleksibel", "Jaga cubitan ujung tali tetap rapat"),
+        "jerky": ("Gerakan Patah-patah", "Arahkan tali perlahan ke lubang berikutnya"),
     },
 }
 GENERIC = {

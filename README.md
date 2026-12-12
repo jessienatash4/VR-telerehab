@@ -37,6 +37,15 @@ Chrome/Safari hanya mengaktifkan sensor gerak di HTTPS. Jalankan `python server.
 - Gitar: ujung jari menyala di senar/fret yang ditekan (rentang regangan jari).
 - Balok: cubit jempol-telunjuk untuk mengambil balok, lepas untuk meletakkan/menumpuk.
 
+Aktivitas sehari-hari (ADL), repetisi = tugas selesai di VR:
+- Buka tutup pintu: genggam gagang, putar pergelangan, tarik pintu, tutup kembali.
+- Makan dengan sendok: celupkan ke mangkuk, bawa ke mulut tanpa memiringkan sendok.
+- Putar tombol mesin cuci: cubit tombol, putar ke program yang menyala, tahan sebentar.
+- Menabung di celengan: cubit koin, lepaskan tepat di atas lubang celengan.
+- Memasukkan tali lanyard: cubit ujung tali, lewati lubang yang menyala secara berurutan.
+
+Peta kode dan cara menambah aktivitas: `docs/KONSEP_KODE.md`. Tes logika ADL: `node tests/adl_logic.test.js`.
+
 ## Batas sudut (ROM normatif)
 `rom_norms.py` berisi tabel ROM dewasa (Reese & Bandy 2002, AAOS 1965, AMA 1993). Target fleksi latihan = batas PIP x `target_fraction`. Atur di `config.json` bagian `"rom"`: `source` (`reese_bandy_2002` / `aaos_1965` / `ama_1993`), `target_fraction` (0-1), `conservative` (rentang "35 sampai 40" memakai batas bawah). Isi `calibration.target_flexion_deg` bila fisioterapis ingin angka manual (menimpa tabel). Sesi menyimpan `rom_sendi` (puncak vs batas normatif per sendi). Hanya sendi tangan yang terukur webcam; bahu, siku, pergelangan, dan tungkai ada di tabel sebagai rujukan saja.
 

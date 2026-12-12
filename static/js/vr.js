@@ -18,6 +18,8 @@ window.VRWorld = (function () {
   var STATUS_BG = { ideal: "#137333", stiff: "#9A5B00", jerky: "#9A5B00", unstable: "#BA1A1A", idle: "#1E293B", ready: "#0F3D6E", paused: "#0F3D6E" };
   var paintColor = new THREE.Color(0xef5b62);
   var modelLoader = null;
+  // aktivitas tambahan (static/js/adl/*) yang didaftarkan lewat VRWorld.register()
+  var mods = {}, modCtx = null, sender = null, taskN = 0, feat = { roll: 0, rawRoll: null, pinch: false }, lastUpd = 0;
 
   function mapPt(p, out) { out.set((p[0] - 0.5) * opt.scale * asp, -(p[1] - 0.5) * opt.scale, -p[2] * opt.scale * asp); return out; }
 
@@ -33,7 +35,7 @@ window.VRWorld = (function () {
     scene.add(camera);
     scene.add(new THREE.AmbientLight(0xffffff, 0.8));
     var sun = new THREE.DirectionalLight(0xffffff, 0.9); sun.position.set(0.3, 0.6, 0.8); scene.add(sun);
-    buildHand(); buildProps(); buildHud(); buildPost(); loadModels();
+    buildHand(); buildProps(); buildMods(); buildHud(); buildPost(); loadModels();
     resize();
     window.addEventListener("resize", resize);
     canvas.addEventListener("pointerdown", function (e) { drag.down = true; drag.x = e.clientX; drag.y = e.clientY; });
@@ -226,6 +228,58 @@ window.VRWorld = (function () {
     Object.keys(props).forEach(function (k2) { props[k2].visible = false; });
   }
 
+  // ------------------------------------------------- aktivitas modul (ADL)
+  function makeLabel(w, h) {
+    var cv = document.createElement("canvas"); cv.width = 1024; cv.height = Math.round(1024 * h / w);
+    var g = cv.getContext("2d"), tex = new THREE.CanvasTexture(cv), text = "", flashUntil = 0;
+    var mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
+    function draw(t, bg) {
+      g.clearRect(0, 0, cv.width, cv.height); if (!t) { tex.needsUpdate = true; return; }
+      g.fillStyle = bg || "rgba(15,61,110,0.88)"; g.beginPath(); (g.roundRect ? g.roundRect(0, 0, cv.width, cv.height, cv.height / 3) : g.rect(0, 0, cv.width, cv.height)); g.fill();
+      var fs = Math.round(cv.height * 0.5); g.font = "700 " + fs + "px Mulish, system-ui, sans-serif";
+      while (g.measureText(t).width > cv.width - 40 && fs > 12) { fs -= 2; g.font = "700 " + fs + "px Mulish, system-ui, sans-serif"; }
+      g.fillStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(t, cv.width / 2, cv.height / 2 + 2); tex.needsUpdate = true;
+    }
+    return {
+      mesh: mesh,
+      set: function (t, bg) { text = t; if (clockT > flashUntil) draw(t, bg); },
+      flash: function (t, bg) { flashUntil = clockT + 1.0; draw(t, bg); setTimeout(function () { if (clockT >= flashUntil - 0.05) draw(text); }, 1050); }
+    };
+  }
+  function buildMods() {
+    modCtx = {
+      mat: mat, label: makeLabel, P: P, time: function () { return clockT; },
+      running: function () { return !!(last && last.session && last.session.state === "running"); },
+      // satu tugas selesai: hitung hanya saat sesi berjalan, kirim angka kumulatif agar idempoten
+      rep: function () {
+        if (!modCtx.running() || !sender) return;
+        taskN++; sender({ cmd: "task_rep", sid: sid, n: taskN });
+      }
+    };
+    Object.keys(mods).forEach(buildMod);
+  }
+  function buildMod(name) {
+    var m = mods[name]; if (m.group || !modCtx) return;
+    m.group = m.build(modCtx); m.group.visible = false; scene.add(m.group); props[name] = m.group;
+  }
+  function register(name, m) { mods[name] = m; if (scene) { buildMod(name); if (act === name) showActivity(name); } }
+  function unwrapDeg(prev, cur) { var d = cur - prev; while (d > 180) d -= 360; while (d < -180) d += 360; return d; }
+  function features(d) {
+    if (!d.tracking) { feat.rawRoll = null; feat.pinch = false; return { tracking: false, palm: { x: 0, y: 0 }, pinchPt: { x: 0, y: 0 }, tip: { x: 0, y: 0 }, grip: false, pinch: false, roll: feat.roll }; }
+    var m = d.metrics || {}, palm = { x: 0, y: 0 };
+    [0, 5, 9, 13, 17].forEach(function (i) { palm.x += P[i].x / 5; palm.y += P[i].y / 5; });
+    var raw = Math.atan2(P[9].y - P[0].y, P[9].x - P[0].x) * 180 / Math.PI;
+    if (feat.rawRoll == null) feat.roll = raw; else feat.roll += unwrapDeg(feat.rawRoll, raw);
+    feat.rawRoll = raw;
+    var ratio = m.pinch == null ? 1 : m.pinch;
+    feat.pinch = feat.pinch ? ratio < 0.5 : ratio < 0.3;
+    return {
+      tracking: true, palm: palm, roll: feat.roll, pinch: feat.pinch,
+      pinchPt: { x: (P[4].x + P[8].x) / 2, y: (P[4].y + P[8].y) / 2 }, tip: { x: P[8].x, y: P[8].y },
+      grip: m.state === "closed" || d.gesture === "kepalan"
+    };
+  }
+
   function showActivity(a) {
     act = a;
     Object.keys(props).forEach(function (k) { props[k].visible = k === a; });
@@ -235,6 +289,8 @@ window.VRWorld = (function () {
     props.memasak.userData.slices.forEach(function (s) { s.position.copy(s.userData.home); s.rotation.set(0, 0, Math.PI / 2); });
     props.balok.userData.blocks.forEach(function (bl) { bl.position.copy(bl.userData.home); bl.userData.vy = 0; });
     props.balok.userData.held = null; props.balok.userData.pinched = false;
+    taskN = 0;
+    Object.keys(mods).forEach(function (k) { if (mods[k].group && mods[k].reset) mods[k].reset(modCtx, mods[k].group); });
   }
 
   var C_GOOD = new THREE.Color(0x3cc8c0), C_WARN = new THREE.Color(0xf0b34a), C_BAD = new THREE.Color(0xef6b5e);
@@ -398,6 +454,7 @@ window.VRWorld = (function () {
   function tick(dt) {
     headQ.slerp(headTarget(), gyro.on ? 0.4 : 0.25);
     if (last && act === "balok" && props.balok.visible) updateBalok(last, dt);
+    if (mods[act] && mods[act].group && mods[act].tick) mods[act].tick(modCtx, mods[act].group, dt);
     if (info && vr) drawHud();
   }
 
@@ -454,6 +511,10 @@ window.VRWorld = (function () {
       hand2.visible = false;
       if (act === "melukis") updateMelukis(d); else if (act === "memasak") updateMemasak(d); else if (act === "gitar") updateGitar(d);
     }
+    if (mods[act] && mods[act].group) {
+      var now = performance.now(), dt = lastUpd ? Math.min((now - lastUpd) / 1000, 0.2) : 0; lastUpd = now;
+      mods[act].update(modCtx, mods[act].group, features(d), dt, d);
+    }
   }
 
   function onOri(e) {
@@ -484,6 +545,8 @@ window.VRWorld = (function () {
   return {
     init: init,
     update: update,
+    register: register,
+    setSender: function (fn) { sender = fn; },
     setPaintColor: function (color) { paintColor.set(color); },
     setVR: function (on) { vr = !!on; hudKey = ""; },
     isVR: function () { return vr; },

@@ -40,6 +40,7 @@
       count++;
       VRWorld.update(d);
       lastSession = d.session;
+      $("paintPalette").style.display = d.session && d.session.activity !== "melukis" ? "none" : "";
       var s = d.session || {}, ev = d.eval || {};
       $("center").style.display = d.tracking ? "none" : "flex";
       if (!d.tracking) $("center").textContent = "Tangan belum terdeteksi. Arahkan telapak tangan ke webcam laptop.";
@@ -52,6 +53,7 @@
       $("fbTitle").textContent = ev.title || ""; $("fbSub").textContent = ev.sub || "";
     }
   });
+  VRWorld.setSender(function (c) { net.send(c); });   // aktivitas ADL melapor repetisi tugas ke laptop
   setInterval(function () { $("txtRate").textContent = count; count = 0; }, 1000);
 
   // ---- VR / layar penuh / giroskop
